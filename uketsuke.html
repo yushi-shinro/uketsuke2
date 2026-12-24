@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>進路ガイダンス 受付</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 16px 40px;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Meiryo", sans-serif;
+    color: #1f2a44;
+    background: linear-gradient(160deg, #5b8def 0%, #7c6cf2 55%, #b46ee8 100%);  /* 青〜むらさきのグラデーション */
+  }
+  .card {
+    max-width: 440px; margin: 0 auto; background: #fff;
+    border-radius: 24px; overflow: hidden;
+    box-shadow: 0 12px 32px rgba(30, 20, 80, .25);
+  }
+  .hero { background: linear-gradient(180deg, #eaf1ff, #fff); text-align: center; padding: 20px 16px 4px; }
+  .hero svg { width: 100%; max-width: 260px; height: auto; }
+  h1 { margin: 8px 0 2px; font-size: 22px; color: #3b5bdb; letter-spacing: .05em; }
+  .sub { margin: 0 0 8px; font-size: 13px; color: #6b7280; }
+  .form { padding: 12px 24px 24px; }
+  label { font-weight: bold; font-size: 14px; }
+  input {
+    width: 100%; font-size: 24px; padding: 12px 14px; margin: 8px 0 14px;
+    border: 2px solid #d0d7f2; border-radius: 12px; text-align: center; letter-spacing: .1em; outline: none;
+  }
+  input:focus { border-color: #3b5bdb; box-shadow: 0 0 0 4px rgba(59, 91, 219, .15); }
+  button {
+    width: 100%; font-size: 18px; font-weight: bold; padding: 14px; border: none; border-radius: 999px;
+    color: #fff; cursor: pointer;
+    background: linear-gradient(90deg, #f59f00, #f76707);  /* オレンジのボタン */
+    box-shadow: 0 6px 14px rgba(247, 103, 7, .35);
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .6; }
+  #result { padding: 0 24px 24px; }
+  #result:empty { display: none; }
+  .wait { text-align: center; color: #6b7280; }
+  .ok {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px;
+    background: #ebfbee; color: #2b8a3e; font-weight: bold; animation: pop .4s ease;
+  }
+  .ok .check {
+    flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
+    background: #40c057; color: #fff; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .msg { background: #fff5f5; color: #c92a2a; border-radius: 12px; padding: 12px 14px; }
+  .choice {
+    display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 14px;
+    border-radius: 14px; background: #f8f9ff; border: 1px solid #e3e8fb;
+    animation: up .45s ease both;
+  }
+  .choice.r2 { animation-delay: .12s; }
+  .choice.r3 { animation-delay: .24s; }
+  .choice.r4 { animation-delay: .36s; }
+  .choice.r5 { animation-delay: .48s; }
+  .badge {
+    flex-shrink: 0; width: 56px; height: 56px; border-radius: 50%; color: #fff; font-weight: bold;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 1.1;
+  }
+  .badge b { font-size: 20px; }
+  .r1 .badge { background: linear-gradient(135deg, #ffd43b, #f59f00); }  /* 第1希望：金 */
+  .r2 .badge { background: linear-gradient(135deg, #ced4da, #868e96); }  /* 第2希望：銀 */
+  .r3 .badge { background: linear-gradient(135deg, #e8a87c, #b5651d); }  /* 第3希望：銅 */
+  .r4 .badge { background: linear-gradient(135deg, #74c0fc, #3b5bdb); }  /* 第4希望：青 */
+  .r5 .badge { background: linear-gradient(135deg, #8ce99a, #2f9e44); }  /* 第5希望：緑 */
+  .field { font-size: 12px; color: #6b7280; margin-bottom: 2px; }
+  .school { font-size: 18px; font-weight: bold; word-break: break-all; }
+  .foot { text-align: center; color: rgba(255, 255, 255, .9); font-size: 12px; margin-top: 16px; }
+  select {
+    width: 100%; font-size: 16px; padding: 10px; border: 2px solid #d0d7f2; border-radius: 10px;
+    background: #fff; color: #1f2a44;
+  }
+  .pick-box { flex: 1; min-width: 0; }
+  .send { margin-top: 16px; }
+  .form-msg { color: #c92a2a; margin: 12px 0 0; font-size: 14px; }
+  .id-note { font-size: 14px; color: #3b5bdb; font-weight: bold; margin: 14px 0 4px; }
+  .new-field { margin-top: 10px; }
+  .new-field input { font-size: 18px; padding: 10px; margin: 6px 0 0; text-align: left; letter-spacing: 0; }
+  .new-field select { margin-top: 6px; }
+  .closed { margin: 8px 24px 24px; text-align: center; font-size: 18px; font-weight: bold; padding: 18px 14px; }  /* 受付停止中の表示 */
+  .confirm {
+    text-align: center; padding: 16px; border-radius: 16px; background: #f8f9ff; border: 1px solid #e3e8fb;
+    margin-bottom: 14px; animation: up .4s ease both;
+  }
+  .confirm .q { font-size: 14px; color: #6b7280; margin: 0 0 6px; }
+  .confirm .name { font-size: 26px; font-weight: bold; margin: 0; word-break: break-all; }
+  .confirm .name small { font-size: 16px; font-weight: normal; }
+  button.sub-btn { background: #fff; color: #3b5bdb; border: 2px solid #d0d7f2; box-shadow: none; margin-top: 10px; }
+  @keyframes up  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="hero">
+      <!-- イラスト：朝日と、未来へ続く道、角帽（卒業の帽子）と星 -->
+      <svg viewBox="0 0 260 140" role="img" aria-label="未来へ続く道のイラスト">
+        <circle cx="130" cy="100" r="50" fill="#fff3bf"/>
+        <circle cx="130" cy="100" r="34" fill="#ffd43b"/>
+        <path d="M0 112 Q65 82 130 102 T260 96 V140 H0Z" fill="#b2f2bb"/>
+        <path d="M0 122 Q80 102 160 120 T260 114 V140 H0Z" fill="#69db7c"/>
+        <polygon points="124,104 136,104 172,140 88,140" fill="#dee2e6"/>
+        <line x1="130" y1="108" x2="130" y2="140" stroke="#fff" stroke-width="3" stroke-dasharray="5 5"/>
+        <path d="M108 46 v12 q22 12 44 0 v-12 l-22 8z" fill="#364fc7"/>
+        <polygon points="130,22 172,38 130,54 88,38" fill="#1f2a44"/>
+        <polyline points="130,38 166,44 166,60" fill="none" stroke="#f59f00" stroke-width="2"/>
+        <circle cx="166" cy="62" r="3.5" fill="#f59f00"/>
+        <g fill="#fab005">
+          <path transform="translate(58,30)"  d="M0,-8 L2,-2 L8,0 L2,2 L0,8 L-2,2 L-8,0 L-2,-2Z"/>
+          <path transform="translate(206,24)" d="M0,-6 L1.5,-1.5 L6,0 L1.5,1.5 L0,6 L-1.5,1.5 L-6,0 L-1.5,-1.5Z"/>
+          <path transform="translate(36,66)"  d="M0,-5 L1.2,-1.2 L5,0 L1.2,1.2 L0,5 L-1.2,1.2 L-5,0 L-1.2,-1.2Z"/>
+          <path transform="translate(224,62)" d="M0,-8 L2,-2 L8,0 L2,2 L0,8 L-2,2 L-8,0 L-2,-2Z"/>
+        </g>
+      </svg>
+      <h1>進路ガイダンス 受付</h1>
+      <p class="sub">学籍番号を入れて「受付する」を押してください</p>
+    </div>
+    <p class="wait" id="loading" style="padding: 8px 24px 24px;">読みこんでいます…</p>
+    <p class="msg closed" id="closed" style="display: none;"></p>
+    <div class="form" id="form" style="display: none;">
+      <label for="id">学籍番号</label>
+      <input id="id" inputmode="numeric" autocomplete="off" placeholder="例：2301015">
+      <button id="btn" onclick="send()">受付する</button>
+    </div>
+    <div id="result"></div>
+  </div>
+  <p class="foot">✦ あなたの未来への一歩を応援しています ✦</p>
+
+<script>
+  // ===== Google のスクリプト（GAS）への問い合わせ =====
+  // ↓ ここに、GAS の「ウェブアプリ」の URL（最後が /exec のもの）を入れます
+  const API_URL = 'https://script.google.com/macros/s/AKfycbya7GFNCm3l01lh-fjQSeclNJiyofUYg3ZFJfv2X24pMBGs2RXhmkEc4T2X-6sdtsQr0A/exec';
+
+  // GAS に問い合わせて、答えを受け取る
+  //  ・ログイン情報を付けない（credentials: 'omit'）ので、スマホに Google アカウントが
+  //    いくつあっても「ファイルを開くことができません」になりません
+  //  ・30秒たっても答えがなければ、あきらめてエラーにします
+  function callApi(action, args) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 30000);
+    return fetch(API_URL, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },  // ブラウザの事前確認が起きない形で送る
+      body: JSON.stringify({ action: action, args: args }),
+      signal: stop.signal
+    })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(res => { if (!res || res.apiError) throw new Error(res ? res.message : '答えがありません'); return res; })
+      .finally(() => clearTimeout(timer));
+  }
+
+  // 前の画面で使っていた google.script.run.withSuccessHandler(…).lookUp(…) と同じ書き方で呼べるようにする
+  function makeRunner(handlers) {
+    return new Proxy({}, {
+      get(_, name) {
+        if (name === 'withSuccessHandler') return f => makeRunner(Object.assign({}, handlers, { ok: f }));
+        if (name === 'withFailureHandler') return f => makeRunner(Object.assign({}, handlers, { ng: f }));
+        return (...args) => {
+          callApi(String(name), args).then(
+            res => { if (handlers.ok) handlers.ok(res); },
+            err => { if (handlers.ng) handlers.ng(err); }
+          );
+        };
+      }
+    });
+  }
+  const google = { script: { get run() { return makeRunner({}); } } };
+</script>
+<script>
+  let currentId = '';  // 受付した学籍番号（希望を送るときに使う）
+
+  // ① 学籍番号から名前を調べる（まだ受付はしない）
+  function send() {
+    const id = document.getElementById('id').value;
+    const btn = document.getElementById('btn');
+    const result = document.getElementById('result');
+    currentId = id;
+    btn.disabled = true;  // 二重に押されないようにする
+    result.innerHTML = '<p class="wait">確認しています…</p>';
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        if (res.ok && res.confirm) showConfirm(res);  // 名簿にいる生徒：本人確認へ
+        else show(res);                               // 見つからない・未回答の生徒：これまでどおり
+      })
+      .withFailureHandler(() => {
+        btn.disabled = false;
+        result.innerHTML = '<p class="msg">エラーが起きました。もう一度ためしてください。</p>';
+      })
+      .lookUp(id);
+  }
+
+  // 「〇〇 さんですか？」の画面
+  function showConfirm(res) {
+    document.getElementById('form').style.display = 'none';  // 入力欄をかくす
+    const result = document.getElementById('result');
+    result.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'confirm';
+    const q = document.createElement('p');
+    q.className = 'q';
+    q.textContent = '学籍番号 ' + currentId + ' は';
+    const name = document.createElement('p');
+    name.className = 'name';
+    name.textContent = res.name || '（名前の登録なし）';
+    const san = document.createElement('small');
+    san.textContent = res.name ? ' さんですか？' : '';
+    name.appendChild(san);
+    box.append(q, name);
+    const yes = document.createElement('button');
+    yes.id = 'yes';
+    yes.textContent = 'はい、受付します';
+    yes.onclick = confirmYes;
+    const no = document.createElement('button');
+    no.className = 'sub-btn';
+    no.textContent = 'いいえ（番号を入れ直す）';
+    no.onclick = backToInput;
+    result.append(box, yes, no);
+  }
+
+  // ② 「はい」を押したら、出席にチェックを入れて希望を表示する
+  function confirmYes() {
+    const yes = document.getElementById('yes');
+    yes.disabled = true;
+    yes.textContent = '受付しています…';
+    google.script.run
+      .withSuccessHandler(res => { document.getElementById('form').style.display = ''; show(res); })
+      .withFailureHandler(() => { yes.disabled = false; yes.textContent = 'はい、受付します'; alert('エラーが起きました。もう一度押してください。'); })
+      .checkIn(currentId);
+  }
+
+  // 入力の画面にもどす
+  function backToInput() {
+    document.getElementById('form').style.display = '';
+    document.getElementById('result').innerHTML = '';
+    const input = document.getElementById('id');
+    input.value = '';
+    input.focus();
+  }
+
+  // 未回答の欄で選んだものを送る
+  function sendPicks() {
+    const selects = Array.from(document.querySelectorAll('select[data-slot]'));
+    const picks = [];
+    const formMsg = document.getElementById('form-msg');
+    for (const s of selects) {
+      if (!s.value) { formMsg.textContent = '第' + (Number(s.dataset.slot) + 1) + '希望を選んでください。'; return; }
+      picks[Number(s.dataset.slot)] = s.value;
+    }
+    const values = selects.map(s => s.value);
+    if (new Set(values).size !== values.length) { formMsg.textContent = '同じものを2回選ぶことはできません。'; return; }
+    const btn = document.getElementById('send-picks');
+    btn.disabled = true;
+    formMsg.textContent = '送っています…';
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        if (!res.ok && res.retry) { formMsg.textContent = res.message; return; }
+        show(res);
+      })
+      .withFailureHandler(() => { btn.disabled = false; formMsg.textContent = 'エラーが起きました。もう一度ためしてください。'; })
+      .submitChoices(currentId, picks);
+  }
+
+  // 回答していなかった生徒の入力（氏名・学年・希望）を送る
+  function sendNew() {
+    const formMsg = document.getElementById('form-msg');
+    const name = document.getElementById('new-name').value.trim();
+    const kana = document.getElementById('new-kana').value.trim();
+    const grade = document.getElementById('new-grade').value;
+    if (!name) { formMsg.textContent = '氏名を入力してください。'; return; }
+    if (!kana) { formMsg.textContent = 'フリガナを入力してください。'; return; }
+    if (!grade) { formMsg.textContent = '学年を選んでください。'; return; }
+    const selects = Array.from(document.querySelectorAll('select[data-slot]'));
+    const picks = [];
+    for (const s of selects) {
+      if (!s.value) { formMsg.textContent = '第' + (Number(s.dataset.slot) + 1) + '希望を選んでください。'; return; }
+      picks[Number(s.dataset.slot)] = s.value;
+    }
+    const values = selects.map(s => s.value);
+    if (new Set(values).size !== values.length) { formMsg.textContent = '同じものを2回選ぶことはできません。'; return; }
+    const btn = document.getElementById('send-picks');
+    btn.disabled = true;
+    formMsg.textContent = '送っています…';
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        if (!res.ok && res.retry) { formMsg.textContent = res.message; return; }
+        show(res);
+      })
+      .withFailureHandler(() => { btn.disabled = false; formMsg.textContent = 'エラーが起きました。もう一度ためしてください。'; })
+      .submitNew(currentId, name, kana, grade, picks);
+  }
+
+  // 「ラベル＋入力欄」の1行を作る
+  function field(labelText, input) {
+    const wrap = document.createElement('div');
+    wrap.className = 'new-field';
+    const label = document.createElement('label');
+    label.textContent = labelText;
+    wrap.append(label, input);
+    return wrap;
+  }
+
+  function badge(i) {
+    const b = document.createElement('div');
+    b.className = 'badge';
+    b.innerHTML = '<span>第</span><b>' + (i + 1) + '</b><span>希望</span>';
+    return b;
+  }
+
+  function show(res) {
+    const result = document.getElementById('result');
+    result.innerHTML = '';
+    if (!res.ok) {
+      const p = document.createElement('p');
+      p.className = 'msg';
+      p.textContent = res.message;
+      result.appendChild(p);
+      return;
+    }
+    const ok = document.createElement('div');
+    ok.className = 'ok';
+    const check = document.createElement('span');
+    check.className = 'check';
+    check.textContent = '✓';
+    const text = document.createElement('span');
+    text.textContent = res.message;
+    ok.append(check, text);
+    result.appendChild(ok);
+
+    if (res.newStudent) {
+      // 回答していなかった生徒：学籍番号の確認・氏名・学年
+      const idNote = document.createElement('p');
+      idNote.className = 'id-note';
+      idNote.textContent = '学籍番号：' + currentId + '（ちがうときは、上の欄で入れ直してください）';
+      result.appendChild(idNote);
+      const name = document.createElement('input');
+      name.id = 'new-name';
+      name.autocomplete = 'off';
+      name.placeholder = '例：山田 花子';
+      result.appendChild(field('氏名', name));
+      const kana = document.createElement('input');
+      kana.id = 'new-kana';
+      kana.autocomplete = 'off';
+      kana.placeholder = '例：ヤマダ ハナコ';
+      result.appendChild(field('フリガナ', kana));
+      const grade = document.createElement('select');
+      grade.id = 'new-grade';
+      const first = document.createElement('option');
+      first.value = '';
+      first.textContent = '選んでください';
+      grade.appendChild(first);
+      res.grades.forEach(g => {
+        const o = document.createElement('option');
+        o.value = g;
+        o.textContent = g;
+        grade.appendChild(o);
+      });
+      result.appendChild(field('学年', grade));
+    }
+
+    res.choices.forEach((choice, i) => {
+      const row = document.createElement('div');
+      row.className = 'choice r' + (i + 1);
+      const box = document.createElement('div');
+      box.className = 'pick-box';
+      if (choice === null) {
+        // 空欄の希望：一覧から選ぶ
+        const select = document.createElement('select');
+        select.dataset.slot = String(i);
+        const first = document.createElement('option');
+        first.value = '';
+        first.textContent = '選んでください';
+        select.appendChild(first);
+        res.options.forEach(label => {
+          const o = document.createElement('option');
+          o.value = label;
+          o.textContent = label;  // 番号・分野 ― 学校名
+          select.appendChild(o);
+        });
+        box.appendChild(select);
+      } else {
+        if (choice.field) {
+          const field = document.createElement('div');
+          field.className = 'field';
+          field.textContent = choice.field;  // 分野（小さく表示）
+          box.appendChild(field);
+        }
+        const school = document.createElement('div');
+        school.className = 'school';
+        school.textContent = choice.school;  // 学校名（大きく表示）
+        box.appendChild(school);
+      }
+      row.append(badge(i), box);
+      result.appendChild(row);
+    });
+
+    if (res.needChoice || res.newStudent) {
+      const msg = document.createElement('p');
+      msg.id = 'form-msg';
+      msg.className = 'form-msg';
+      result.appendChild(msg);
+      const btn = document.createElement('button');
+      btn.id = 'send-picks';
+      btn.className = 'send';
+      btn.textContent = res.newStudent ? 'この内容で送る' : 'この希望で送る';
+      btn.onclick = res.newStudent ? sendNew : sendPicks;
+      result.appendChild(btn);
+    }
+  }
+  document.getElementById('id').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+
+  // ===== 画面を開いたとき：受付中かどうかを読みこむ =====
+  function start() {
+    const loading = document.getElementById('loading');
+    loading.textContent = '読みこんでいます…';
+    loading.style.display = '';
+    google.script.run
+      .withSuccessHandler(info => {
+        loading.style.display = 'none';
+        if (!info.open) {
+          const closed = document.getElementById('closed');
+          closed.textContent = info.closedMessage;
+          closed.style.display = '';
+          return;
+        }
+        document.getElementById('form').style.display = '';
+      })
+      .withFailureHandler(() => {
+        loading.innerHTML = '';
+        const p = document.createElement('p');
+        p.className = 'msg';
+        p.textContent = 'つながりませんでした。電波のよい所で、もう一度ためしてください。';
+        const again = document.createElement('button');
+        again.className = 'sub-btn';
+        again.textContent = 'もう一度読みこむ';
+        again.onclick = start;
+        loading.append(p, again);
+      })
+      .info();
+  }
+  start();
+</script>
+</body>
+</html>
