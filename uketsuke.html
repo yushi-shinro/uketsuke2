@@ -72,6 +72,26 @@
   .r5 .badge { background: linear-gradient(135deg, #8ce99a, #2f9e44); }  /* 第5希望：緑 */
   .field { font-size: 12px; color: #6b7280; margin-bottom: 2px; }
   .school { font-size: 18px; font-weight: bold; word-break: break-all; }
+  /* 1つの希望に学校がいくつもあるとき：1校ずつ改行して並べる */
+  .schools { list-style: none; margin: 0; padding: 0; }
+  .schools li { padding: 2px 0 2px 1em; text-indent: -1em; font-size: 16px; font-weight: bold; line-height: 1.45; overflow-wrap: anywhere; }
+  .schools li::before { content: "・"; }
+  button.more, button.open-pick, button.card-pick, button.close-pick {  /* オレンジのボタンの形を使わないもの */
+    box-shadow: none; font-family: inherit; color: #1f2a44; background: #fff; border: 2px solid #d0d7f2;
+  }
+  button.more { width: auto; margin-top: 6px; padding: 8px 14px; font-size: 14px; color: #3b5bdb; }
+  button.open-pick { padding: 12px 14px; border-radius: 10px; font-size: 16px; font-weight: normal; text-align: left; }
+  .change { display: block; margin-top: 6px; font-size: 13px; color: #3b5bdb; font-weight: bold; }
+  .picker { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #f1f4ff; }
+  .picker-head { padding: 12px 16px; background: #fff; border-bottom: 1px solid #d0d7f2; }
+  .picker-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 18px; font-weight: bold; }
+  button.close-pick { width: auto; padding: 8px 16px; font-size: 15px; }
+  .picker-head input { font-size: 17px; padding: 10px 12px; margin: 10px 0 0; text-align: left; letter-spacing: 0; }
+  .picker-list { flex: 1; overflow-y: auto; padding: 4px 16px 32px; }
+  .picker-in { max-width: 520px; margin: 0 auto; }
+  button.card-pick { display: block; margin-top: 10px; padding: 12px 14px; border-radius: 14px; text-align: left; font-weight: normal; }
+  button.card-pick .no { display: block; font-size: 14px; font-weight: bold; color: #3b5bdb; }
+  button.card-pick:disabled { background: #e9ecf5; opacity: 1; color: #5b6477; cursor: default; }
   .foot { text-align: center; color: rgba(255, 255, 255, .9); font-size: 12px; margin-top: 16px; }
   select {
     width: 100%; font-size: 16px; padding: 10px; border: 2px solid #d0d7f2; border-radius: 10px;
@@ -317,6 +337,135 @@
     return b;
   }
 
+  // ===== 学校名の見せ方 =====
+  const SHOW_SCHOOLS = 3;  // 受付のあとの画面で、はじめに見せる学校の数（これより2校以上多いときだけ、残りをたたむ）
+
+  // 「A大学／B大学」を、学校ごとに分ける
+  function splitSchools(text) {
+    return String(text).split('／').map(s => s.trim()).filter(s => s);
+  }
+
+  function schoolList(names) {
+    const ul = document.createElement('ul');
+    ul.className = 'schools';
+    names.forEach(n => {
+      const li = document.createElement('li');
+      li.textContent = n;
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  // 希望の学校名を表示する。1校なら大きく、いくつもあれば1校ずつ改行し、多いときは残りをボタンで開く
+  function addSchools(box, text) {
+    const names = splitSchools(text);
+    if (names.length < 2) {
+      const one = document.createElement('div');
+      one.className = 'school';
+      one.textContent = text;
+      box.appendChild(one);
+      return;
+    }
+    const fold = names.length >= SHOW_SCHOOLS + 2;
+    const ul = schoolList(names);
+    box.appendChild(ul);
+    if (!fold) return;
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'more';
+    const set = open => {
+      Array.from(ul.children).forEach((li, k) => { li.style.display = open || k < SHOW_SCHOOLS ? '' : 'none'; });
+      more.textContent = open ? 'たたむ' : 'ほか' + (names.length - SHOW_SCHOOLS) + '校を見る';
+      more.setAttribute('aria-expanded', String(open));
+    };
+    more.onclick = () => set(more.getAttribute('aria-expanded') !== 'true');
+    set(false);
+    box.appendChild(more);
+  }
+
+  // 選択肢「12 ― A大学／B大学」を、番号・分野と学校名に分ける
+  function splitOption(label) {
+    const at = label.indexOf(' ― ');
+    const field = at < 0 ? '' : label.slice(0, at);
+    return { no: /^\d+$/.test(field) ? field + '番' : field, names: splitSchools(at < 0 ? label : label.slice(at + 3)) };
+  }
+
+  // 希望を選ぶボタン（押すと一覧が開く。選んだあとは、選んだ学校を見せる）
+  function pickButton(select, i) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'open-pick';
+    const draw = () => {
+      btn.textContent = '';
+      if (!select.value) { btn.textContent = '選んでください ▼'; return; }
+      const o = splitOption(select.value);
+      if (o.no) {
+        const no = document.createElement('div');
+        no.className = 'field';
+        no.textContent = o.no;
+        btn.appendChild(no);
+      }
+      const rest = o.names.length - SHOW_SCHOOLS;
+      btn.appendChild(schoolList(rest >= 2 ? o.names.slice(0, SHOW_SCHOOLS).concat('ほか' + rest + '校') : o.names));
+      const change = document.createElement('span');
+      change.className = 'change';
+      change.textContent = '選び直す';
+      btn.appendChild(change);
+    };
+    btn.onclick = () => openPicker(select, i, btn, draw);
+    draw();
+    return btn;
+  }
+
+  // 学校の一覧を画面いっぱいに開いて、1つ選んでもらう
+  function openPicker(select, i, btn, done) {
+    // ひらがなとカタカナ、全角と半角のちがいを気にせずにさがせるようにする
+    const plain = s => s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+    const used = {};  // ほかの希望で選んだもの
+    document.querySelectorAll('select[data-slot]').forEach(s => { if (s !== select && s.value) used[s.value] = Number(s.dataset.slot) + 1; });
+    const picker = document.createElement('div');
+    picker.className = 'picker';
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-modal', 'true');
+    picker.setAttribute('aria-label', '第' + (i + 1) + '希望を選ぶ');
+    picker.innerHTML = '<div class="picker-head"><div class="picker-in"><div class="picker-title"><span></span><button type="button" class="close-pick">とじる</button></div>'
+      + '<input type="search" autocomplete="off" aria-label="名前でさがす" placeholder="名前でさがす（例：看護）"></div></div><div class="picker-list"><div class="picker-in"></div></div>';
+    picker.querySelector('.picker-title span').textContent = '第' + (i + 1) + '希望を選ぶ';
+    const word = picker.querySelector('input'), list = picker.querySelector('.picker-list .picker-in');
+    const close = () => { picker.remove(); document.body.style.overflow = ''; btn.focus(); };
+    const draw = () => {
+      const w = plain(word.value.trim());
+      list.textContent = '';
+      Array.from(select.options).filter(o => o.value && plain(o.value).includes(w)).forEach(o => {
+        const item = splitOption(o.value);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'card-pick';
+        const no = document.createElement('span');
+        no.className = 'no';
+        no.textContent = item.no + (used[o.value] ? '（第' + used[o.value] + '希望で選んであります）' : '');
+        if (no.textContent) card.appendChild(no);
+        card.appendChild(schoolList(item.names));
+        card.disabled = Boolean(used[o.value]);
+        card.onclick = () => { select.value = o.value; done(); close(); };
+        list.appendChild(card);
+      });
+      if (!list.firstChild) {
+        const none = document.createElement('p');
+        none.className = 'wait';
+        none.textContent = '見つかりませんでした。漢字の名前は、漢字で入れてください。';
+        list.appendChild(none);
+      }
+    };
+    word.oninput = draw;
+    picker.querySelector('.close-pick').onclick = close;
+    picker.onkeydown = e => { if (e.key === 'Escape') close(); };
+    draw();
+    document.body.appendChild(picker);
+    document.body.style.overflow = 'hidden';
+    picker.querySelector('.close-pick').focus();
+  }
+
   function show(res) {
     const result = document.getElementById('result');
     result.innerHTML = '';
@@ -376,6 +525,7 @@
       if (choice === null) {
         // 空欄の希望：一覧から選ぶ
         const select = document.createElement('select');
+        select.style.display = 'none';  // 選んだものを覚えておくだけに使う（画面では、下のボタンと一覧で選ぶ）
         select.dataset.slot = String(i);
         const first = document.createElement('option');
         first.value = '';
@@ -387,7 +537,7 @@
           o.textContent = label;  // 番号・分野 ― 学校名
           select.appendChild(o);
         });
-        box.appendChild(select);
+        box.append(select, pickButton(select, i));
       } else {
         if (choice.field) {
           const field = document.createElement('div');
@@ -395,10 +545,7 @@
           field.textContent = choice.field;  // 分野（小さく表示）
           box.appendChild(field);
         }
-        const school = document.createElement('div');
-        school.className = 'school';
-        school.textContent = choice.school;  // 学校名（大きく表示）
-        box.appendChild(school);
+        addSchools(box, choice.school);  // 学校名（いくつもあるときは1校ずつ改行）
       }
       row.append(badge(i), box);
       result.appendChild(row);
