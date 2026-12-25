@@ -69,9 +69,9 @@ dd:last-child{border:0}
       <div class="field" id="gr"><span class="name">学年<span class="must">必須</span></span><div class="grades" id="grades"></div></div>
     </section>
     <section id="pick">
-      <h2>話を聞きたい学校<span class="must">3つ選択</span></h2>
+      <h2>話を聞きたい学校・企業など<span class="must">3つ選択</span></h2>
       <p class="help">枠をタップした順に、第1希望・第2希望・第3希望になります。もう一度タップすると取り消せます。1つの枠に学校がいくつかあるときは、まとめて1つの希望になります。</p>
-      <div class="field"><label class="name" for="q">学校名でさがす</label><input id="q" type="search" placeholder="例：看護" autocomplete="off"></div>
+      <div class="field"><label class="name" for="q">学校名・企業名でさがす</label><input id="q" type="search" placeholder="例：看護" autocomplete="off"></div>
       <div id="list"></div>
       <div class="bar"><div class="slots" id="slots"></div></div>
     </section>
@@ -132,7 +132,7 @@ $('next').onclick = () => {
   for (const [id, text] of [['id', '学籍番号を入力してください。'], ['nm', '氏名を入力してください。'], ['kn', 'フリガナを入力してください。']]) { const box = $(id).parentNode; clearError(box); if (!$(id).value.trim()) { error(box, text); bad.push(box); } }
   if ($('kn').value.trim() && !toKana($('kn').value)) { error($('kn').parentNode, 'フリガナは、カタカナで入力してください。'); bad.push($('kn').parentNode); }
   clearError($('gr')); if (!grade) { error($('gr'), '学年を選んでください。'); bad.push($('gr')); }
-  const bar = $('pick').querySelector('.bar'); clearError(bar); if (picks.includes(null)) { error(bar, '学校を第3希望まで選んでください。'); bad.push($('pick')); }
+  const bar = $('pick').querySelector('.bar'); clearError(bar); if (picks.includes(null)) { error(bar, '第3希望まで選んでください。'); bad.push($('pick')); }
   if (bad.length) return bad[0].scrollIntoView({ block: 'start' });
   $('sum').textContent = '';
   const add = (k, v) => $('sum').append(make('dt', '', k), make('dd', '', v));
